@@ -1,3 +1,4 @@
+// Deprecated: use charm.land/gum/v2 instead.
 module github.com/charmbracelet/gum
 
 go 1.23.0

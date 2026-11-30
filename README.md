@@ -1,5 +1,14 @@
 # Gum
 
+> [!WARNING]
+>
+> This module path is deprecated and will not receive further updates. Use
+> [`charm.land/gum/v2`](https://pkg.go.dev/charm.land/gum/v2) instead:
+>
+> ```bash
+> go get charm.land/gum/v2@latest
+> ```
+
 <p>
     <a href="https://stuff.charm.sh/gum/nutritional-information.png" target="_blank"><img src="https://stuff.charm.sh/gum/gum.png" alt="Gum Image" width="450" /></a>
     <br><br>
