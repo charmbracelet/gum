@@ -201,6 +201,13 @@ gum input --password > password.txt
 
 <img src="https://vhs.charm.sh/vhs-1nScrStFI3BMlCp5yrLtyg.gif" width="600" alt="Shell running gum input typing Not much, you?" />
 
+If `gum input` reports `timed out` in a script launched by fzf's `become` action,
+redirect its input from the controlling terminal on Unix:
+
+```bash
+answer=$(gum input </dev/tty)
+```
+
 ## Write
 
 Prompt for some multi-line text (`ctrl+d` to complete text entry).
