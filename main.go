@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -79,6 +80,13 @@ func main() {
 		}
 		if errors.Is(err, tea.ErrInterrupted) {
 			os.Exit(exit.StatusAborted)
+		}
+		if errors.Is(err, tea.ErrProgramKilled) && !errors.Is(err, context.DeadlineExceeded) {
+			// The program was killed for another reason than a timeout, e.g. a
+			// signal. Print the wrapped cause instead of claiming the command
+			// timed out.
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
 		if errors.Is(err, tea.ErrProgramKilled) {
 			fmt.Fprintln(os.Stderr, "timed out")
