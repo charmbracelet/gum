@@ -21,40 +21,61 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
 	"syscall"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/term"
 	"github.com/charmbracelet/x/xpty"
 )
 
 type model struct {
-	spinner    spinner.Model
-	title      string
-	padding    []int
-	align      string
-	command    []string
-	quitting   bool
-	isTTY      bool
-	status     int
-	stdout     string
-	stderr     string
-	output     string
-	showStdout bool
-	showStderr bool
-	showError  bool
-	err        error
+	spinner       spinner.Model
+	title         string
+	padding       []int
+	align         string
+	command       []string
+	quitting      bool
+	isTTY         bool
+	usePTY        bool
+	buffers       *commandOutput
+	status        int
+	stdout        string
+	stderr        string
+	output        string
+	showStdout    bool
+	showStderr    bool
+	showError     bool
+	captureOutput bool
+	err           error
 }
 
-var (
-	bothbuf bytes.Buffer
-	outbuf  bytes.Buffer
-	errbuf  bytes.Buffer
+var executing *exec.Cmd
 
-	executing *exec.Cmd
-)
+type commandOutput struct {
+	combined synchronizedBuffer
+	stdout   synchronizedBuffer
+	stderr   synchronizedBuffer
+}
+
+type synchronizedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *synchronizedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	n, _ := b.buf.Write(p)
+	return n, nil
+}
+
+func (b *synchronizedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 type errorMsg error
 
@@ -65,7 +86,7 @@ type finishCommandMsg struct {
 	status int
 }
 
-func commandStart(command []string) tea.Cmd {
+func commandStart(command []string, usePTY, captureOutput bool, output *commandOutput) tea.Cmd {
 	return func() tea.Msg {
 		var args []string
 		if len(command) > 1 {
@@ -75,17 +96,15 @@ func commandStart(command []string) tea.Cmd {
 		executing = exec.CommandContext(context.Background(), command[0], args...) //nolint:gosec
 		executing.Stdin = os.Stdin
 
-		isTerminal := term.IsTerminal(os.Stdout.Fd())
-
 		// NOTE(@andreynering): We had issues with Git Bash on Windows
 		// when it comes to handling PTYs, so we're falling back to
 		// to redirecting stdout/stderr as usual to avoid issues.
 		//nolint:nestif
-		if isTerminal && runtime.GOOS == "windows" {
-			executing.Stdout = io.MultiWriter(&bothbuf, &outbuf)
-			executing.Stderr = io.MultiWriter(&bothbuf, &errbuf)
+		if usePTY && runtime.GOOS == "windows" {
+			executing.Stdout = io.MultiWriter(&output.combined, &output.stdout)
+			executing.Stderr = io.MultiWriter(&output.combined, &output.stderr)
 			_ = executing.Run()
-		} else if isTerminal {
+		} else if usePTY {
 			stdoutPty, err := openPty(os.Stdout)
 			if err != nil {
 				return errorMsg(err)
@@ -105,16 +124,18 @@ func commandStart(command []string) tea.Cmd {
 				executing.Stderr = errUnixPty.Slave()
 			}
 
-			go io.Copy(io.MultiWriter(&bothbuf, &outbuf), stdoutPty) //nolint:errcheck
-			go io.Copy(io.MultiWriter(&bothbuf, &errbuf), stderrPty) //nolint:errcheck
+			go io.Copy(io.MultiWriter(&output.combined, &output.stdout), stdoutPty) //nolint:errcheck
+			go io.Copy(io.MultiWriter(&output.combined, &output.stderr), stderrPty) //nolint:errcheck
 
 			if err = stdoutPty.Start(executing); err != nil {
 				return errorMsg(err)
 			}
 			_ = xpty.WaitProcess(context.Background(), executing)
+		} else if captureOutput {
+			executing.Stdout = io.MultiWriter(&output.combined, &output.stdout)
+			executing.Stderr = io.MultiWriter(&output.combined, &output.stderr)
+			_ = executing.Run()
 		} else {
-			executing.Stdout = os.Stdout
-			executing.Stderr = os.Stderr
 			_ = executing.Run()
 		}
 
@@ -124,9 +145,9 @@ func commandStart(command []string) tea.Cmd {
 		}
 
 		return finishCommandMsg{
-			stdout: outbuf.String(),
-			stderr: errbuf.String(),
-			output: bothbuf.String(),
+			stdout: output.stdout.String(),
+			stderr: output.stderr.String(),
+			output: output.combined.String(),
 			status: status,
 		}
 	}
@@ -142,7 +163,7 @@ func commandAbort() tea.Msg {
 func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		m.spinner.Tick,
-		commandStart(m.command),
+		commandStart(m.command, m.usePTY, m.captureOutput, m.buffers),
 	)
 }
 
@@ -153,10 +174,10 @@ func (m model) View() tea.View {
 
 	var out string
 	if m.showStderr {
-		out += errbuf.String()
+		out += m.buffers.stderr.String()
 	}
 	if m.showStdout {
-		out += outbuf.String()
+		out += m.buffers.stdout.String()
 	}
 
 	if !m.isTTY {
