@@ -37,7 +37,7 @@ func (o Options) Run() error {
 		confirmation:     o.Default,
 		defaultSelection: o.Default,
 		keys:             defaultKeymap(o.Affirmative, o.Negative),
-		help:             help.New(),
+		help:             style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		showHelp:         o.ShowHelp,
 		prompt:           o.Prompt,
 		selectedStyle:    o.SelectedStyle.ToLipgloss(),

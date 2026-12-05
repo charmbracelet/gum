@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/internal/stdin"
 	"charm.land/gum/v2/internal/timeout"
+	"charm.land/gum/v2/style"
 )
 
 // Run provides a shell script interface for the viewport bubble.
@@ -33,7 +34,7 @@ func (o Options) Run() error {
 
 	m := model{
 		viewport:            vp,
-		help:                help.New(),
+		help:                style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		content:             o.Content,
 		origContent:         o.Content,
 		showLineNumbers:     o.ShowLineNumbers,

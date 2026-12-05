@@ -52,7 +52,7 @@ func (o Options) Run() error {
 		filepicker:  fp,
 		padding:     []int{top, right, bottom, left},
 		showHelp:    o.ShowHelp,
-		help:        help.New(),
+		help:        style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		keymap:      defaultKeymap(),
 		headerStyle: o.HeaderStyle.ToLipgloss(),
 		header:      o.Header,

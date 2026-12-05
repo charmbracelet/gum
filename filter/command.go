@@ -124,7 +124,7 @@ func (o Options) Run() error {
 		strict:                o.Strict,
 		showHelp:              o.ShowHelp,
 		keymap:                km,
-		help:                  help.New(),
+		help:                  style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 	}
 
 	isSelectAll := len(o.Selected) == 1 && o.Selected[0] == "*"

@@ -20,4 +20,7 @@ type Options struct {
 
 	// Deprecated: this has no effect anymore.
 	HelpStyle style.Styles `embed:"" prefix:"help." help:"Style the help text" set:"defaultForeground=241" envprefix:"GUM_PAGER_HELP_" hidden:""`
+
+	HelpKeyStyle    style.HelpColors `embed:"" prefix:"help.key." envprefix:"GUM_PAGER_HELP_KEY_"`
+	HelpActionStyle style.HelpColors `embed:"" prefix:"help.action." envprefix:"GUM_PAGER_HELP_ACTION_"`
 }

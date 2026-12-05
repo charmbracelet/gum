@@ -31,4 +31,7 @@ type Options struct {
 	FileSizeStyle    style.Styles `embed:"" prefix:"file-size." help:"The style to use for file sizes" set:"defaultWidth=8" set:"defaultAlign=right" set:"defaultForeground=240"  envprefix:"GUM_FILE_FILE_SIZE_"` //nolint:staticcheck
 	HeaderStyle      style.Styles `embed:"" prefix:"header." set:"defaultForeground=99" envprefix:"GUM_FILE_HEADER_"`
 	Padding          string       `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_FILE_PADDING"`
+
+	HelpKeyStyle    style.HelpColors `embed:"" prefix:"help.key." envprefix:"GUM_FILE_HELP_KEY_"`
+	HelpActionStyle style.HelpColors `embed:"" prefix:"help.action." envprefix:"GUM_FILE_HELP_ACTION_"`
 }
