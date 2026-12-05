@@ -52,8 +52,8 @@ type model struct {
 
 var (
 	bothbuf synchronizedBuffer
-	outbuf  bytes.Buffer
-	errbuf  bytes.Buffer
+	outbuf  synchronizedBuffer
+	errbuf  synchronizedBuffer
 
 	executing *exec.Cmd
 )
@@ -66,7 +66,8 @@ type synchronizedBuffer struct {
 func (b *synchronizedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	n, _ := b.buf.Write(p)
+	return n, nil
 }
 
 func (b *synchronizedBuffer) String() string {
@@ -140,8 +141,6 @@ func commandStart(command []string, usePty, captureOutput bool) tea.Cmd {
 			executing.Stderr = io.MultiWriter(&bothbuf, &errbuf)
 			_ = executing.Run()
 		} else {
-			executing.Stdout = io.Discard
-			executing.Stderr = io.Discard
 			_ = executing.Run()
 		}
 

@@ -44,9 +44,6 @@ func TestRedirectedCommandOutput(t *testing.T) {
 			defer restoreStdout()
 			defer restoreStderr()
 
-			bothbuf.Reset()
-			outbuf.Reset()
-			errbuf.Reset()
 			t.Setenv("GUM_SPIN_TEST_HELPER", "1")
 			t.Setenv("GUM_SPIN_TEST_EXIT", strconv.Itoa(tt.status))
 			testBinary, err := os.Executable()
