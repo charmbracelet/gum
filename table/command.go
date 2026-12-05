@@ -147,7 +147,7 @@ func (o Options) Run() error {
 		table:     table,
 		showHelp:  o.ShowHelp,
 		hideCount: o.HideCount,
-		help:      help.New(),
+		help:      style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		keymap:    defaultKeymap(),
 		padding:   []int{top, right, bottom, left},
 	}

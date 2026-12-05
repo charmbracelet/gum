@@ -55,7 +55,7 @@ func (o Options) Run() error {
 		padding:     []int{top, right, bottom, left},
 		autoWidth:   o.Width < 1,
 		showHelp:    o.ShowHelp,
-		help:        help.New(),
+		help:        style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		keymap:      defaultKeymap(),
 	}
 

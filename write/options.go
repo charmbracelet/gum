@@ -33,4 +33,7 @@ type Options struct {
 	PlaceholderStyle      style.Styles `embed:"" prefix:"placeholder." set:"defaultForeground=240" envprefix:"GUM_WRITE_PLACEHOLDER_"`
 	PromptStyle           style.Styles `embed:"" prefix:"prompt." set:"defaultForeground=7" envprefix:"GUM_WRITE_PROMPT_"`
 	Padding               string       `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_WRITE_PADDING"`
+
+	HelpKeyStyle    style.HelpColors `embed:"" prefix:"help.key." envprefix:"GUM_WRITE_HELP_KEY_"`
+	HelpActionStyle style.HelpColors `embed:"" prefix:"help.action." envprefix:"GUM_WRITE_HELP_ACTION_"`
 }

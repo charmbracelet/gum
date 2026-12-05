@@ -27,4 +27,7 @@ type Options struct {
 	ReturnColumn  int           `short:"r" help:"Which column number should be returned instead of whole row as string. Default=0 returns whole Row" default:"0"`
 	Timeout       time.Duration `help:"Timeout until choose returns selected element" default:"0s" env:"GUM_TABLE_TIMEOUT"`
 	Padding       string        `help:"Padding" default:"${defaultPadding}" group:"Style Flags" env:"GUM_TABLE_PADDING"`
+
+	HelpKeyStyle    style.HelpColors `embed:"" prefix:"help.key." envprefix:"GUM_TABLE_HELP_KEY_"`
+	HelpActionStyle style.HelpColors `embed:"" prefix:"help.action." envprefix:"GUM_TABLE_HELP_ACTION_"`
 }

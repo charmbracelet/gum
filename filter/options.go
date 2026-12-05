@@ -46,4 +46,7 @@ type Options struct {
 
 	// Deprecated: use [FuzzySort]. This will be removed at some point.
 	Sort bool `help:"Sort fuzzy results by their scores" default:"true" env:"GUM_FILTER_FUZZY_SORT" negatable:"" hidden:""`
+
+	HelpKeyStyle    style.HelpColors `embed:"" prefix:"help.key." envprefix:"GUM_FILTER_HELP_KEY_"`
+	HelpActionStyle style.HelpColors `embed:"" prefix:"help.action." envprefix:"GUM_FILTER_HELP_ACTION_"`
 }

@@ -58,7 +58,7 @@ func (o Options) Run() error {
 		header:      o.Header,
 		headerStyle: o.HeaderStyle.ToLipgloss(),
 		autoWidth:   o.Width < 1,
-		help:        help.New(),
+		help:        style.ApplyHelpColors(help.New(), o.HelpKeyStyle, o.HelpActionStyle),
 		showHelp:    o.ShowHelp,
 		keymap:      defaultKeymap(),
 		padding:     []int{top, right, bottom, left},
