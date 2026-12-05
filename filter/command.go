@@ -18,7 +18,6 @@ import (
 	"charm.land/gum/v2/internal/tty"
 	"charm.land/gum/v2/style"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/sahilm/fuzzy"
 )
 
 // Run provides a shell script interface for filtering through options, powered
@@ -59,7 +58,6 @@ func (o Options) Run() error {
 		tea.WithContext(ctx),
 	}
 
-	var matches []fuzzy.Match
 	if o.Value != "" {
 		i.SetValue(o.Value)
 	}
@@ -71,14 +69,7 @@ func (o Options) Run() error {
 		choices[s] = opt
 		filteringChoices = append(filteringChoices, s)
 	}
-	switch {
-	case o.Value != "" && o.Fuzzy:
-		matches = fuzzy.Find(o.Value, filteringChoices)
-	case o.Value != "" && !o.Fuzzy:
-		matches = exactMatches(o.Value, filteringChoices)
-	default:
-		matches = matchAll(filteringChoices)
-	}
+	matches := initialMatches(i.Value(), filteringChoices, o.Fuzzy, o.Strict)
 
 	if o.NoLimit {
 		o.Limit = len(o.Options)

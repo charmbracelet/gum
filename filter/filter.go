@@ -495,6 +495,16 @@ func matchAll(options []string) []fuzzy.Match {
 	return matches
 }
 
+func initialMatches(value string, choices []string, fuzzyMode, strict bool) []fuzzy.Match {
+	if value == "" {
+		return matchAll(choices)
+	}
+	if fuzzyMode {
+		return fuzzy.Find(value, choices)
+	}
+	return exactMatches(value, choices)
+}
+
 func exactMatches(search string, choices []string) []fuzzy.Match {
 	matches := fuzzy.Matches{}
 	for i, choice := range choices {

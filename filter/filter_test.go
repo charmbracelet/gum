@@ -57,3 +57,28 @@ func TestByteToChar(t *testing.T) {
 		t.Errorf("expected %+q, got %+q", expect, got)
 	}
 }
+
+func TestInitialMatchesPrefilledValue(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		value  string
+		strict bool
+		want   []string
+	}{
+		{name: "nonstrict value precedes matching option", value: "al", want: []string{"al", "alice", "carol"}},
+		{name: "nonstrict value with no matching option", value: "dan", want: []string{"dan"}},
+		{name: "strict only returns matching options", value: "al", strict: true, want: []string{"alice", "carol"}},
+		{name: "nonstrict exact option is not duplicated", value: "alice", want: []string{"alice"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := initialMatches(tt.value, []string{"alice", "carol", "bob"}, true, tt.strict)
+			var gotStrings []string
+			for _, match := range got {
+				gotStrings = append(gotStrings, match.Str)
+			}
+			if !reflect.DeepEqual(gotStrings, tt.want) {
+				t.Fatalf("expected %v, got %v", tt.want, gotStrings)
+			}
+		})
+	}
+}
