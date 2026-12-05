@@ -57,3 +57,38 @@ func TestByteToChar(t *testing.T) {
 		t.Errorf("expected %+q, got %+q", expect, got)
 	}
 }
+
+func TestInitialMatchesPrefilledValue(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		value   string
+		choices []string
+		fuzzy   bool
+		strict  bool
+		want    []string
+	}{
+		{name: "nonstrict value precedes matching option", value: "al", fuzzy: true, want: []string{"al", "alice", "carol"}},
+		{name: "nonstrict value with no matching option", value: "dan", fuzzy: true, want: []string{"dan"}},
+		{name: "nonstrict value precedes exact option match", value: "al", want: []string{"al", "alice"}},
+		{name: "strict only returns matching options", value: "al", fuzzy: true, strict: true, want: []string{"alice", "carol"}},
+		{name: "strict keeps prefix option before exact option", value: "alice", choices: []string{"alicecarol", "alice", "bob"}, strict: true, want: []string{"alicecarol", "alice"}},
+		{name: "nonstrict exact option is not duplicated", value: "alice", fuzzy: true, want: []string{"alice"}},
+		{name: "nonstrict exact option precedes longer prefix", value: "alice", choices: []string{"alicecarol", "alice", "bob"}, want: []string{"alice", "alicecarol"}},
+		{name: "nonstrict duplicate input options are preserved", value: "alice", choices: []string{"alice", "alice", "bob"}, want: []string{"alice", "alice"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			choices := tt.choices
+			if choices == nil {
+				choices = []string{"alice", "carol", "bob"}
+			}
+			got := withPrefilledMatch(tt.value, initialMatches(tt.value, choices, tt.fuzzy), tt.strict)
+			var gotStrings []string
+			for _, match := range got {
+				gotStrings = append(gotStrings, match.Str)
+			}
+			if !reflect.DeepEqual(gotStrings, tt.want) {
+				t.Fatalf("expected %v, got %v", tt.want, gotStrings)
+			}
+		})
+	}
+}
