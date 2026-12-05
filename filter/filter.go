@@ -205,7 +205,10 @@ func (m model) View() tea.View {
 			s.WriteString(" ")
 		}
 
-		styledOption := m.choices[match.Str]
+		styledOption, ok := m.choices[match.Str]
+		if !ok {
+			styledOption = match.Str
+		}
 		if len(match.MatchedIndexes) == 0 {
 			// No matches, just render the text.
 			s.WriteString(lineTextStyle.Render(styledOption))
@@ -495,7 +498,7 @@ func matchAll(options []string) []fuzzy.Match {
 	return matches
 }
 
-func initialMatches(value string, choices []string, fuzzyMode, strict bool) []fuzzy.Match {
+func initialMatches(value string, choices []string, fuzzyMode bool) []fuzzy.Match {
 	if value == "" {
 		return matchAll(choices)
 	}
@@ -503,6 +506,20 @@ func initialMatches(value string, choices []string, fuzzyMode, strict bool) []fu
 		return fuzzy.Find(value, choices)
 	}
 	return exactMatches(value, choices)
+}
+
+func withPrefilledMatch(value string, matches []fuzzy.Match, strict bool) []fuzzy.Match {
+	if value == "" || strict {
+		return matches
+	}
+	for i, match := range matches {
+		if match.Str == value {
+			copy(matches[1:i+1], matches[:i])
+			matches[0] = match
+			return matches
+		}
+	}
+	return append([]fuzzy.Match{{Str: value}}, matches...)
 }
 
 func exactMatches(search string, choices []string) []fuzzy.Match {

@@ -69,16 +69,17 @@ func (o Options) Run() error {
 		choices[s] = opt
 		filteringChoices = append(filteringChoices, s)
 	}
-	matches := initialMatches(i.Value(), filteringChoices, o.Fuzzy, o.Strict)
-
 	if o.NoLimit {
 		o.Limit = len(o.Options)
 	}
 
+	value := i.Value()
+	matches := initialMatches(value, filteringChoices, o.Fuzzy)
 	if o.SelectIfOne && len(matches) == 1 {
 		tty.Println(matches[0].Str)
 		return nil
 	}
+	matches = withPrefilledMatch(value, matches, o.Strict)
 
 	km := defaultKeymap()
 	if o.NoLimit || o.Limit > 1 {
