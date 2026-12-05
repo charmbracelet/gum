@@ -23,26 +23,30 @@ func (o Options) Run() error {
 	s.Spinner = spinnerMap[o.Spinner]
 	top, right, bottom, left := style.ParsePadding(o.Padding)
 	m := model{
-		spinner:    s,
-		title:      o.TitleStyle.ToLipgloss().Render(o.Title),
-		command:    o.Command,
-		align:      o.Align,
-		showStdout: (o.ShowOutput || o.ShowStdout) && isOutTTY,
-		showStderr: (o.ShowOutput || o.ShowStderr) && isErrTTY,
-		showError:  o.ShowError,
-		isTTY:      isErrTTY,
-		padding:    []int{top, right, bottom, left},
+		spinner:       s,
+		title:         o.TitleStyle.ToLipgloss().Render(o.Title),
+		command:       o.Command,
+		align:         o.Align,
+		showStdout:    (o.ShowOutput || o.ShowStdout) && isOutTTY,
+		showStderr:    (o.ShowOutput || o.ShowStderr) && isErrTTY,
+		showError:     o.ShowError,
+		captureOutput: o.ShowOutput || o.ShowStdout || o.ShowStderr || o.ShowError,
+		isTTY:         isErrTTY,
+		padding:       []int{top, right, bottom, left},
 	}
 
 	ctx, cancel := timeout.Context(o.Timeout)
 	defer cancel()
 
-	tm, err := tea.NewProgram(
-		m,
+	programOptions := []tea.ProgramOption{
 		tea.WithOutput(os.Stderr),
 		tea.WithContext(ctx),
 		tea.WithInput(nil),
-	).Run()
+	}
+	if !isErrTTY {
+		programOptions = append(programOptions, tea.WithoutRenderer())
+	}
+	tm, err := tea.NewProgram(m, programOptions...).Run()
 	if err != nil {
 		return fmt.Errorf("unable to run action: %w", err)
 	}

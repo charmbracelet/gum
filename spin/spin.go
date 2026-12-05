@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
 	"syscall"
 
 	"charm.land/bubbles/v2/spinner"
@@ -31,30 +32,54 @@ import (
 )
 
 type model struct {
-	spinner    spinner.Model
-	title      string
-	padding    []int
-	align      string
-	command    []string
-	quitting   bool
-	isTTY      bool
-	status     int
-	stdout     string
-	stderr     string
-	output     string
-	showStdout bool
-	showStderr bool
-	showError  bool
-	err        error
+	spinner       spinner.Model
+	title         string
+	padding       []int
+	align         string
+	command       []string
+	quitting      bool
+	isTTY         bool
+	status        int
+	stdout        string
+	stderr        string
+	output        string
+	showStdout    bool
+	showStderr    bool
+	showError     bool
+	captureOutput bool
+	err           error
 }
 
 var (
-	bothbuf bytes.Buffer
+	bothbuf synchronizedBuffer
 	outbuf  bytes.Buffer
 	errbuf  bytes.Buffer
 
 	executing *exec.Cmd
 )
+
+type synchronizedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *synchronizedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *synchronizedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *synchronizedBuffer) Reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.buf.Reset()
+}
 
 type errorMsg error
 
@@ -65,7 +90,7 @@ type finishCommandMsg struct {
 	status int
 }
 
-func commandStart(command []string) tea.Cmd {
+func commandStart(command []string, usePty, captureOutput bool) tea.Cmd {
 	return func() tea.Msg {
 		var args []string
 		if len(command) > 1 {
@@ -75,17 +100,15 @@ func commandStart(command []string) tea.Cmd {
 		executing = exec.CommandContext(context.Background(), command[0], args...) //nolint:gosec
 		executing.Stdin = os.Stdin
 
-		isTerminal := term.IsTerminal(os.Stdout.Fd())
-
 		// NOTE(@andreynering): We had issues with Git Bash on Windows
 		// when it comes to handling PTYs, so we're falling back to
 		// to redirecting stdout/stderr as usual to avoid issues.
 		//nolint:nestif
-		if isTerminal && runtime.GOOS == "windows" {
+		if usePty && runtime.GOOS == "windows" {
 			executing.Stdout = io.MultiWriter(&bothbuf, &outbuf)
 			executing.Stderr = io.MultiWriter(&bothbuf, &errbuf)
 			_ = executing.Run()
-		} else if isTerminal {
+		} else if usePty {
 			stdoutPty, err := openPty(os.Stdout)
 			if err != nil {
 				return errorMsg(err)
@@ -112,9 +135,13 @@ func commandStart(command []string) tea.Cmd {
 				return errorMsg(err)
 			}
 			_ = xpty.WaitProcess(context.Background(), executing)
+		} else if captureOutput {
+			executing.Stdout = io.MultiWriter(&bothbuf, &outbuf)
+			executing.Stderr = io.MultiWriter(&bothbuf, &errbuf)
+			_ = executing.Run()
 		} else {
-			executing.Stdout = os.Stdout
-			executing.Stderr = os.Stderr
+			executing.Stdout = io.Discard
+			executing.Stderr = io.Discard
 			_ = executing.Run()
 		}
 
@@ -142,7 +169,7 @@ func commandAbort() tea.Msg {
 func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		m.spinner.Tick,
-		commandStart(m.command),
+		commandStart(m.command, term.IsTerminal(os.Stdout.Fd()) && term.IsTerminal(os.Stderr.Fd()), m.captureOutput),
 	)
 }
 
