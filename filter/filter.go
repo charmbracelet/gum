@@ -80,6 +80,9 @@ func defaultKeymap() keymap {
 			key.WithKeys("ctrl+c"),
 			key.WithHelp("ctrl+c", "abort"),
 		),
+		EOF: key.NewBinding(
+			key.WithKeys("ctrl+d"),
+		),
 		Submit: key.NewBinding(
 			key.WithKeys("enter", "ctrl+q"),
 			key.WithHelp("enter", "submit"),
@@ -101,6 +104,7 @@ type keymap struct {
 	ToggleAll,
 	Toggle,
 	Abort,
+	EOF,
 	Quit,
 	Submit key.Binding
 }
@@ -310,6 +314,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textinput.Focus()
 		case key.Matches(msg, km.FocusOutSearch):
 			m.textinput.Blur()
+		case key.Matches(msg, km.EOF) && m.textinput.Value() == "":
+			m.quitting = true
+			return m, tea.Quit
 		case key.Matches(msg, km.Quit):
 			m.quitting = true
 			return m, tea.Quit
