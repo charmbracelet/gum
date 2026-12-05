@@ -15,10 +15,6 @@ import (
 // Run provides a shell script interface for the spinner bubble.
 // https://github.com/charmbracelet/bubbles/spinner
 func (o Options) Run() error {
-	bothbuf.Reset()
-	outbuf.Reset()
-	errbuf.Reset()
-
 	isOutTTY := term.IsTerminal(os.Stdout.Fd())
 	isErrTTY := term.IsTerminal(os.Stderr.Fd())
 
@@ -36,6 +32,8 @@ func (o Options) Run() error {
 		showError:     o.ShowError,
 		captureOutput: o.ShowOutput || o.ShowStdout || o.ShowStderr || o.ShowError,
 		isTTY:         isErrTTY,
+		usePTY:        isOutTTY && isErrTTY,
+		buffers:       &commandOutput{},
 		padding:       []int{top, right, bottom, left},
 	}
 
