@@ -4,7 +4,11 @@ import (
 	"reflect"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/sahilm/fuzzy"
 )
 
 func TestMatchedRanges(t *testing.T) {
@@ -40,6 +44,50 @@ func TestMatchedRanges(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCtrlDQuitOnlyWithEmptyQuery(t *testing.T) {
+	newModel := func() model {
+		v := viewport.New(viewport.WithWidth(40), viewport.WithHeight(10))
+		return model{
+			textinput:        textinput.New(),
+			viewport:         &v,
+			matches:          []fuzzy.Match{{Str: "first"}},
+			keymap:           defaultKeymap(),
+			choices:          map[string]string{"first": "first"},
+			limit:            1,
+			selected:         make(map[string]struct{}),
+			padding:          []int{0, 0, 0, 0},
+			showHelp:         false,
+			strict:           true,
+			filteringChoices: []string{"first"},
+		}
+	}
+
+	t.Run("empty query quits", func(t *testing.T) {
+		m := newModel()
+		updated, _ := m.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		got := updated.(model)
+		if !got.quitting {
+			t.Fatal("expected ctrl-d with an empty query to quit")
+		}
+		if got.submitted {
+			t.Fatal("ctrl-d must not submit the highlighted choice")
+		}
+	})
+
+	t.Run("non-empty query keeps editing", func(t *testing.T) {
+		m := newModel()
+		m.textinput.SetValue("first")
+		updated, _ := m.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
+		got := updated.(model)
+		if got.quitting {
+			t.Fatal("expected ctrl-d with a non-empty query not to quit")
+		}
+		if got.textinput.Value() != "first" {
+			t.Fatalf("query changed to %q", got.textinput.Value())
+		}
+	})
 }
 
 func TestByteToChar(t *testing.T) {
