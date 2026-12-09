@@ -150,6 +150,9 @@ func (s *search) PrevMatch(m *model) {
 }
 
 func softWrapEm(str string, maxWidth int, softWrap bool) string {
+	if softWrap && maxWidth <= 0 {
+		return ""
+	}
 	var text strings.Builder
 	for _, line := range strings.Split(str, "\n") {
 		idx := 0

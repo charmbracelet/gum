@@ -139,6 +139,12 @@ func (m *model) processText(msg tea.WindowSizeMsg) {
 		if m.showLineNumbers {
 			m.maxWidth -= lipgloss.Width("     │ ")
 		}
+		// A terminal can be too narrow for the frame and line numbers.
+		// Keep the source content so a later resize restores the view.
+		if m.maxWidth <= 0 {
+			m.viewport.SetContent("")
+			return
+		}
 	}
 
 	for i, line := range strings.Split(m.content, "\n") {
