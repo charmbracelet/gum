@@ -164,18 +164,24 @@ func (o Options) Run() error {
 		return fmt.Errorf("failed to get selection")
 	}
 
-	m = tm.(model)
-	if o.ReturnColumn > 0 && o.ReturnColumn <= len(m.selected) {
-		if err = writer.Write([]string{m.selected[o.ReturnColumn-1]}); err != nil {
+	return o.writeSelection(writer, tm.(model).selected)
+}
+
+func (o Options) writeSelection(writer *csv.Writer, selected table.Row) error {
+	if o.ReturnColumn > 0 && o.ReturnColumn <= len(selected) {
+		if err := writer.Write([]string{selected[o.ReturnColumn-1]}); err != nil {
 			return fmt.Errorf("failed to write col %d of selected row: %w", o.ReturnColumn, err)
 		}
 	} else {
-		if err = writer.Write([]string(m.selected)); err != nil {
+		if err := writer.Write(selected); err != nil {
 			return fmt.Errorf("failed to write selected row: %w", err)
 		}
 	}
 
 	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return fmt.Errorf("failed to flush selection: %w", err)
+	}
 
 	return nil
 }
