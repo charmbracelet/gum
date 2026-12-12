@@ -18,6 +18,15 @@ import (
 	"charm.land/gum/v2/style"
 )
 
+func newPaginator(height, total, startingIndex int) paginator.Model {
+	pager := paginator.New(paginator.WithPerPage(max(1, height)))
+	pager.SetTotalPages(total)
+	pager.Type = paginator.Dots
+	pager.KeyMap = paginator.KeyMap{}
+	pager.Page = startingIndex / pager.PerPage
+	return pager
+}
+
 // Run provides a shell script interface for choosing between different through
 // options.
 func (o Options) Run() error {
@@ -104,12 +113,7 @@ func (o Options) Run() error {
 	// Use the pagination model to display the current and total number of
 	// pages.
 	top, right, bottom, left := style.ParsePadding(o.Padding)
-	pager := paginator.New()
-	pager.SetTotalPages((len(items) + o.Height - 1) / o.Height)
-	pager.PerPage = o.Height
-	pager.Type = paginator.Dots
-	pager.KeyMap = paginator.KeyMap{}
-	pager.Page = startingIndex / o.Height
+	pager := newPaginator(o.Height, len(items), startingIndex)
 
 	km := defaultKeymap()
 	if o.NoLimit || o.Limit > 1 {
@@ -122,7 +126,7 @@ func (o Options) Run() error {
 	m := model{
 		index:             startingIndex,
 		currentOrder:      currentOrder,
-		height:            o.Height,
+		height:            pager.PerPage,
 		padding:           []int{top, right, bottom, left},
 		cursor:            o.Cursor,
 		header:            o.Header,
