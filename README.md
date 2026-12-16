@@ -318,6 +318,15 @@ gum style \
 	'Bubble Gum (1¢)' 'So sweet and so fresh!'
 ```
 
+When standard output is not a terminal, `gum style` drops ANSI color codes by
+default. To keep them in a pipe or shell variable that will be displayed in a
+terminal, set `CLICOLOR_FORCE=1` on the Gum command:
+
+```bash
+styled=$(CLICOLOR_FORCE=1 gum style --foreground 212 hello)
+printf '%s\n' "$styled"
+```
+
 <img src="https://github.com/charmbracelet/gum/assets/42545625/67468acf-b3e0-4e78-bd89-360739eb44fa" width="600" alt="Bubble Gum, So sweet and so fresh!" />
 
 ## Join
@@ -326,16 +335,17 @@ Combine text vertically or horizontally. Use this command with `gum style` to
 build layouts and pretty output.
 
 Tip: Always wrap the output of `gum style` in quotes to preserve newlines
-(`\n`) when using it as an argument in the `join` command.
+(`\n`) when using it as an argument in the `join` command. Set
+`CLICOLOR_FORCE=1` on each captured `style` or `join` command to keep its colors.
 
 ```bash
-I=$(gum style --padding "1 5" --border double --border-foreground 212 "I")
-LOVE=$(gum style --padding "1 4" --border double --border-foreground 57 "LOVE")
-BUBBLE=$(gum style --padding "1 8" --border double --border-foreground 255 "Bubble")
-GUM=$(gum style --padding "1 5" --border double --border-foreground 240 "Gum")
+I=$(CLICOLOR_FORCE=1 gum style --padding "1 5" --border double --border-foreground 212 "I")
+LOVE=$(CLICOLOR_FORCE=1 gum style --padding "1 4" --border double --border-foreground 57 "LOVE")
+BUBBLE=$(CLICOLOR_FORCE=1 gum style --padding "1 8" --border double --border-foreground 255 "Bubble")
+GUM=$(CLICOLOR_FORCE=1 gum style --padding "1 5" --border double --border-foreground 240 "Gum")
 
-I_LOVE=$(gum join "$I" "$LOVE")
-BUBBLE_GUM=$(gum join "$BUBBLE" "$GUM")
+I_LOVE=$(CLICOLOR_FORCE=1 gum join "$I" "$LOVE")
+BUBBLE_GUM=$(CLICOLOR_FORCE=1 gum join "$BUBBLE" "$GUM")
 gum join --align center --vertical "$I_LOVE" "$BUBBLE_GUM"
 ```
 
