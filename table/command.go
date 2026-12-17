@@ -7,6 +7,7 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/internal/stdin"
 	"charm.land/gum/v2/internal/timeout"
@@ -143,7 +144,10 @@ func (o Options) Run() error {
 	ctx, cancel := timeout.Context(o.Timeout)
 	defer cancel()
 
+	search := textinput.New()
+	search.Prompt = "/"
 	m := model{
+		search:    search,
 		table:     table,
 		showHelp:  o.ShowHelp,
 		hideCount: o.HideCount,
