@@ -305,6 +305,9 @@ Select a row from some tabular data.
 gum table < flavors.csv | cut -d ',' -f 1
 ```
 
+Press `/` to search the rows by cell text. Press Enter to keep the match or
+Escape to return to the previous row. Use `n` and `N` to step through matches.
+
 <!-- <img src="https://stuff.charm.sh/gum/table.gif" width="600" alt="Shell running gum table" /> -->
 
 ## Style

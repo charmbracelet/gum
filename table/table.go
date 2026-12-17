@@ -17,10 +17,12 @@ package table
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
@@ -29,6 +31,9 @@ type keymap struct {
 	Navigate,
 	Select,
 	Quit,
+	Search,
+	NextMatch,
+	PreviousMatch,
 	Abort key.Binding
 }
 
@@ -40,6 +45,7 @@ func (k keymap) ShortHelp() []key.Binding {
 	return []key.Binding{
 		k.Navigate,
 		k.Select,
+		k.Search,
 		k.Quit,
 	}
 }
@@ -58,6 +64,16 @@ func defaultKeymap() keymap {
 			key.WithKeys("esc", "ctrl+q", "q"),
 			key.WithHelp("esc", "quit"),
 		),
+		Search: key.NewBinding(
+			key.WithKeys("/"),
+			key.WithHelp("/", "search"),
+		),
+		NextMatch: key.NewBinding(
+			key.WithKeys("n"),
+		),
+		PreviousMatch: key.NewBinding(
+			key.WithKeys("shift+n", "N"),
+		),
 		Abort: key.NewBinding(
 			key.WithKeys("ctrl+c"),
 			key.WithHelp("ctrl+c", "abort"),
@@ -74,6 +90,12 @@ type model struct {
 	help      help.Model
 	keymap    keymap
 	padding   []int
+
+	search       textinput.Model
+	searching    bool
+	searchOrigin int
+	query        string
+	noMatch      bool
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -98,6 +120,43 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		km := m.keymap
+		if key.Matches(msg, km.Abort) {
+			m.quitting = true
+			return m, tea.Interrupt
+		}
+		if m.searching {
+			switch msg.String() {
+			case "esc":
+				m.searching = false
+				m.search.Blur()
+				m.table.SetCursor(m.searchOrigin)
+				m.noMatch = false
+				return m, nil
+			case "enter":
+				m.searching = false
+				m.search.Blur()
+				m.query = m.search.Value()
+				return m, nil
+			}
+		} else {
+			switch {
+			case key.Matches(msg, km.Search):
+				m.searching = true
+				m.searchOrigin = m.table.Cursor()
+				m.search.SetValue(m.query)
+				cmd = m.search.Focus()
+				return m, cmd
+			case key.Matches(msg, km.NextMatch):
+				m.noMatch = !m.findMatch(m.query, m.table.Cursor()+1, 1)
+				return m, nil
+			case key.Matches(msg, km.PreviousMatch):
+				m.noMatch = !m.findMatch(m.query, m.table.Cursor()-1, -1)
+				return m, nil
+			}
+		}
+		if m.searching {
+			break
+		}
 		switch {
 		case key.Matches(msg, km.Select):
 			m.selected = m.table.SelectedRow()
@@ -106,14 +165,40 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, km.Quit):
 			m.quitting = true
 			return m, tea.Quit
-		case key.Matches(msg, km.Abort):
-			m.quitting = true
-			return m, tea.Interrupt
 		}
+	}
+
+	if m.searching {
+		previous := m.search.Value()
+		m.search, cmd = m.search.Update(msg)
+		if query := m.search.Value(); query != previous {
+			m.table.SetCursor(m.searchOrigin)
+			m.noMatch = !m.findMatch(query, m.searchOrigin, 1)
+		}
+		return m, cmd
 	}
 
 	m.table, cmd = m.table.Update(msg)
 	return m, cmd
+}
+
+// findMatch moves the cursor to the next matching row, wrapping at either end.
+func (m *model) findMatch(query string, start, step int) bool {
+	rows := m.table.Rows()
+	if query == "" {
+		return true
+	}
+	query = strings.ToLower(query)
+	for offset := range rows {
+		index := (start + offset*step + len(rows)) % len(rows)
+		for _, cell := range rows[index] {
+			if strings.Contains(strings.ToLower(cell), query) {
+				m.table.SetCursor(index)
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (m model) View() tea.View {
@@ -121,8 +206,15 @@ func (m model) View() tea.View {
 		return tea.NewView("")
 	}
 	s := m.table.View()
-	if m.showHelp {
+	if m.searching {
+		s += "\n" + m.search.View()
+	} else if m.showHelp {
 		s += "\n" + m.countView() + m.help.View(m.keymap)
+	}
+	if m.noMatch {
+		s += "\nNo matching rows"
+	} else if m.searching {
+		s += "\nEnter to keep the match · Esc to cancel"
 	}
 	return tea.NewView(lipgloss.NewStyle().
 		Padding(m.padding...).
