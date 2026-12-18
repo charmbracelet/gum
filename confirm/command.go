@@ -10,6 +10,7 @@ import (
 	"charm.land/gum/v2/internal/exit"
 	"charm.land/gum/v2/internal/stdin"
 	"charm.land/gum/v2/internal/timeout"
+	"charm.land/gum/v2/internal/tty"
 	"charm.land/gum/v2/style"
 )
 
@@ -48,6 +49,7 @@ func (o Options) Run() error {
 	tm, err := tea.NewProgram(
 		m,
 		tea.WithOutput(os.Stderr),
+		tty.WindowSize(),
 		tea.WithContext(ctx),
 	).Run()
 	if err != nil && ctx.Err() != context.DeadlineExceeded {
