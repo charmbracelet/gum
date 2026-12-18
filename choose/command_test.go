@@ -37,18 +37,12 @@ func TestRunDrawsOptions(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer r.Close() //nolint:errcheck
+				defer w.Close() //nolint:errcheck
 				ui, stderr = r, w
 			}
-			stdoutR, stdoutW, err := os.Pipe()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer stdoutR.Close()           //nolint:errcheck
-			go io.Copy(io.Discard, stdoutR) //nolint:errcheck
-
-			oldStdin, oldStdout, oldStderr := os.Stdin, os.Stdout, os.Stderr
-			os.Stdin, os.Stdout, os.Stderr = pty.Slave(), stdoutW, stderr
-			defer func() { os.Stdin, os.Stdout, os.Stderr = oldStdin, oldStdout, oldStderr }()
+			oldStdin, oldStderr := os.Stdin, os.Stderr
+			os.Stdin, os.Stderr = pty.Slave(), stderr
+			defer func() { os.Stdin, os.Stderr = oldStdin, oldStderr }()
 
 			var mu sync.Mutex
 			var drawn bytes.Buffer
