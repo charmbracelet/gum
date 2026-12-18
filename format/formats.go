@@ -1,4 +1,4 @@
-//nolint
+// nolint
 package format
 
 import (
@@ -68,45 +68,78 @@ func template(input string) (string, error) {
 // templateFuncs returns a few useful template helpers for styling text.
 func templateFuncs() tpl.FuncMap {
 	return tpl.FuncMap{
-		"Color": func(values ...any) string {
-			s := lipgloss.NewStyle()
-			switch len(values) {
-			case 2:
-				s = s.Foreground(lipgloss.Color(values[0].(string)))
-			case 3:
-				s = s.
-					Foreground(lipgloss.Color(values[0].(string))).
-					Background(lipgloss.Color(values[1].(string)))
+		"Color": func(values ...any) (string, error) {
+			args, err := stringArgs("Color", values, 2, 3)
+			if err != nil {
+				return "", err
 			}
-			return s.Render(values[len(values)-1].(string))
-		},
-		"Foreground": func(values ...any) string {
-			s := lipgloss.NewStyle()
-			if len(values) == 2 {
-				s = s.Foreground(lipgloss.Color(values[0].(string)))
+			s := lipgloss.NewStyle().Foreground(lipgloss.Color(args[0]))
+			if len(args) == 3 {
+				s = s.Background(lipgloss.Color(args[1]))
 			}
-			return s.Render(values[len(values)-1].(string))
+			return s.Render(args[len(args)-1]), nil
 		},
-		"Background": func(values ...any) string {
-			s := lipgloss.NewStyle()
-			if len(values) == 2 {
-				s = s.Background(lipgloss.Color(values[0].(string)))
+		"Foreground": func(values ...any) (string, error) {
+			args, err := stringArgs("Foreground", values, 2, 2)
+			if err != nil {
+				return "", err
 			}
-			return s.Render(values[len(values)-1].(string))
+			return lipgloss.NewStyle().
+				Foreground(lipgloss.Color(args[0])).
+				Render(args[1]), nil
 		},
-		"Bold":      styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Bold(true) }),
-		"Faint":     styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Faint(true) }),
-		"Italic":    styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Italic(true) }),
-		"Underline": styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Underline(true) }),
-		"Overline":  styleFunc(func(s lipgloss.Style) lipgloss.Style { return s }),
-		"Blink":     styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Blink(true) }),
-		"Reverse":   styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Reverse(true) }),
-		"CrossOut":  styleFunc(func(s lipgloss.Style) lipgloss.Style { return s.Strikethrough(true) }),
+		"Background": func(values ...any) (string, error) {
+			args, err := stringArgs("Background", values, 2, 2)
+			if err != nil {
+				return "", err
+			}
+			return lipgloss.NewStyle().
+				Background(lipgloss.Color(args[0])).
+				Render(args[1]), nil
+		},
+		"Bold":      styleFunc("Bold", func(s lipgloss.Style) lipgloss.Style { return s.Bold(true) }),
+		"Faint":     styleFunc("Faint", func(s lipgloss.Style) lipgloss.Style { return s.Faint(true) }),
+		"Italic":    styleFunc("Italic", func(s lipgloss.Style) lipgloss.Style { return s.Italic(true) }),
+		"Underline": styleFunc("Underline", func(s lipgloss.Style) lipgloss.Style { return s.Underline(true) }),
+		"Overline": func(values ...any) (string, error) {
+			args, err := stringArgs("Overline", values, 1, 1)
+			if err != nil {
+				return "", err
+			}
+			// Lipgloss has no overline style, so emit the SGR sequences
+			// for overlined text (53) and its reset (55) directly.
+			return "\x1b[53m" + args[0] + "\x1b[55m", nil
+		},
+		"Blink":    styleFunc("Blink", func(s lipgloss.Style) lipgloss.Style { return s.Blink(true) }),
+		"Reverse":  styleFunc("Reverse", func(s lipgloss.Style) lipgloss.Style { return s.Reverse(true) }),
+		"CrossOut": styleFunc("CrossOut", func(s lipgloss.Style) lipgloss.Style { return s.Strikethrough(true) }),
 	}
 }
 
-func styleFunc(f func(lipgloss.Style) lipgloss.Style) func(...any) string {
-	return func(values ...any) string {
-		return f(lipgloss.NewStyle()).Render(values[0].(string))
+func stringArgs(name string, values []any, minArgs, maxArgs int) ([]string, error) {
+	if len(values) < minArgs || len(values) > maxArgs {
+		if minArgs == maxArgs {
+			return nil, fmt.Errorf("%s expects %d string argument(s), got %d", name, minArgs, len(values))
+		}
+		return nil, fmt.Errorf("%s expects %d or %d string arguments, got %d", name, minArgs, maxArgs, len(values))
+	}
+	args := make([]string, len(values))
+	for i, value := range values {
+		arg, ok := value.(string)
+		if !ok {
+			return nil, fmt.Errorf("%s expects string arguments, got %T", name, value)
+		}
+		args[i] = arg
+	}
+	return args, nil
+}
+
+func styleFunc(name string, f func(lipgloss.Style) lipgloss.Style) func(...any) (string, error) {
+	return func(values ...any) (string, error) {
+		args, err := stringArgs(name, values, 1, 1)
+		if err != nil {
+			return "", err
+		}
+		return f(lipgloss.NewStyle()).Render(args[0]), nil
 	}
 }
