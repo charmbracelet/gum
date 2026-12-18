@@ -12,6 +12,7 @@ import (
 	"charm.land/gum/v2/cursor"
 	"charm.land/gum/v2/internal/stdin"
 	"charm.land/gum/v2/internal/timeout"
+	"charm.land/gum/v2/internal/tty"
 	"charm.land/gum/v2/style"
 )
 
@@ -72,6 +73,7 @@ func (o Options) Run() error {
 	p := tea.NewProgram(
 		m,
 		tea.WithOutput(os.Stderr),
+		tty.WindowSize(),
 		tea.WithContext(ctx),
 	)
 	tm, err := p.Run()

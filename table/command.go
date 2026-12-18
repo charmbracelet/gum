@@ -154,6 +154,7 @@ func (o Options) Run() error {
 	tm, err := tea.NewProgram(
 		m,
 		tea.WithOutput(os.Stderr),
+		tty.WindowSize(),
 		tea.WithContext(ctx),
 	).Run()
 	if err != nil {
