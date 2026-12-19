@@ -31,28 +31,13 @@ func (o Options) Run() error {
 		o.Options = strings.Split(input, o.InputDelimiter)
 	}
 
-	// normalize options into a map
-	options := map[string]string{}
-	// keep the labels in the user-provided order
-	var labels []string
-	for _, opt := range o.Options {
-		if o.LabelDelimiter == "" {
-			options[opt] = opt
-			continue
-		}
-		label, value, ok := strings.Cut(opt, o.LabelDelimiter)
-		if !ok {
-			return fmt.Errorf("invalid option format: %q", opt)
-		}
-		labels = append(labels, label)
-		options[label] = value
-	}
-	if o.LabelDelimiter != "" {
-		o.Options = labels
+	items, err := o.items()
+	if err != nil {
+		return err
 	}
 
-	if o.SelectIfOne && len(o.Options) == 1 {
-		fmt.Println(options[o.Options[0]])
+	if o.SelectIfOne && len(items) == 1 {
+		fmt.Println(items[0].value)
 		return nil
 	}
 
@@ -65,11 +50,7 @@ func (o Options) Run() error {
 	}
 
 	if o.NoLimit {
-		o.Limit = len(o.Options) + 1
-	}
-
-	if o.Ordered {
-		slices.SortFunc(o.Options, strings.Compare)
+		o.Limit = len(items) + 1
 	}
 
 	isSelectAll := len(o.Selected) == 1 && o.Selected[0] == "*"
@@ -80,25 +61,22 @@ func (o Options) Run() error {
 	hasSelectedItems := len(o.Selected) > 0
 	startingIndex := 0
 	currentOrder := 0
-	items := make([]item, len(o.Options))
-	for i, option := range o.Options {
-		var order int
+	for i := range items {
 		// Check if the option should be selected.
-		isSelected := hasSelectedItems && currentSelected < o.Limit && (isSelectAll || slices.Contains(o.Selected, option))
+		isSelected := hasSelectedItems && currentSelected < o.Limit && (isSelectAll || slices.Contains(o.Selected, items[i].text))
 		// If the option is selected then increment the current selected count.
 		if isSelected {
 			if o.Limit == 1 {
 				// When the user can choose only one option don't select the option but
 				// start with the cursor hovering over it.
 				startingIndex = i
-				isSelected = false
 			} else {
 				currentSelected++
-				order = currentOrder
+				items[i].selected = true
+				items[i].order = currentOrder
 				currentOrder++
 			}
 		}
-		items[i] = item{text: option, selected: isSelected, order: order}
 	}
 
 	// Use the pagination model to display the current and total number of
@@ -170,9 +148,31 @@ func (o Options) Run() error {
 	var out []string
 	for _, item := range m.items {
 		if item.selected {
-			out = append(out, options[item.text])
+			out = append(out, item.value)
 		}
 	}
 	tty.Println(strings.Join(out, o.OutputDelimiter))
 	return nil
+}
+
+// Keep values with their rows because different options can share a label.
+func (o Options) items() ([]item, error) {
+	items := make([]item, len(o.Options))
+	for i, opt := range o.Options {
+		label, value := opt, opt
+		if o.LabelDelimiter != "" {
+			var ok bool
+			label, value, ok = strings.Cut(opt, o.LabelDelimiter)
+			if !ok {
+				return nil, fmt.Errorf("invalid option format: %q", opt)
+			}
+		}
+		items[i] = item{text: label, value: value}
+	}
+	if o.Ordered {
+		slices.SortStableFunc(items, func(a, b item) int {
+			return strings.Compare(a.text, b.text)
+		})
+	}
+	return items, nil
 }
