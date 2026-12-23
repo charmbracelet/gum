@@ -188,6 +188,21 @@ export GUM_INPUT_WIDTH=80
 gum input
 ```
 
+Use `GUM_STYLE_*` to share style defaults across commands. For example, give
+components a common foreground color and keep the input cursor distinct.
+
+```bash
+export GUM_STYLE_FOREGROUND="#8BE9FD"
+export GUM_INPUT_CURSOR_FOREGROUND="#FF79C6"
+gum input
+gum choose --cursor.foreground "#50FA7B" "Tea" "Coffee"
+```
+
+Flags take precedence over existing environment variables, which in turn
+override shared defaults. Use the style property name in uppercase with
+underscores, such as `GUM_STYLE_BORDER_FOREGROUND` for `--border-foreground`.
+Check `gum <command> --help` for the variables each flag accepts.
+
 <img alt="Gum input displaying most customization options" width="600" src="https://vhs.charm.sh/vhs-5zb9DlQYA70aL9ZpYLTwKv.gif">
 
 ## Input

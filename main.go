@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/gum/v2/internal/exit"
@@ -43,8 +44,27 @@ func main() {
 	}
 
 	gum := &Gum{}
-	ctx := kong.Parse(
-		gum,
+	ctx := kong.Parse(gum, gumOptions(version)...)
+	if err := ctx.Run(); err != nil {
+		var ex exit.ErrExit
+		if errors.As(err, &ex) {
+			os.Exit(int(ex))
+		}
+		if errors.Is(err, tea.ErrInterrupted) {
+			os.Exit(exit.StatusAborted)
+		}
+		if errors.Is(err, tea.ErrProgramKilled) {
+			fmt.Fprintln(os.Stderr, "timed out")
+			os.Exit(exit.StatusTimeout)
+		}
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func gumOptions(version string) []kong.Option {
+	return []kong.Option{
+		kong.PostBuild(addStyleDefaults),
 		kong.Description(fmt.Sprintf("A tool for %s shell scripts.", bubbleGumPink.Render("glamorous"))),
 		kong.UsageOnError(),
 		kong.ConfigureHelp(kong.HelpOptions{
@@ -71,20 +91,23 @@ func main() {
 			"defaultItalic":           defaultBool,
 			"defaultStrikethrough":    defaultBool,
 		},
-	)
-	if err := ctx.Run(); err != nil {
-		var ex exit.ErrExit
-		if errors.As(err, &ex) {
-			os.Exit(int(ex))
-		}
-		if errors.Is(err, tea.ErrInterrupted) {
-			os.Exit(exit.StatusAborted)
-		}
-		if errors.Is(err, tea.ErrProgramKilled) {
-			fmt.Fprintln(os.Stderr, "timed out")
-			os.Exit(exit.StatusTimeout)
-		}
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
 	}
+}
+
+// Kong reads environment variables in order, so existing overrides win.
+func addStyleDefaults(parser *kong.Kong) error {
+	err := kong.Visit(parser.Model, func(node kong.Visitable, next kong.Next) error {
+		flag, ok := node.(*kong.Flag)
+		if ok && flag.Group != nil && flag.Group.Key == "Style Flags" {
+			// Component flags such as cursor.foreground share the same default.
+			name := flag.Name[strings.LastIndexByte(flag.Name, '.')+1:]
+			key := "GUM_STYLE_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
+			flag.Envs = append(flag.Envs, key)
+		}
+		return next(nil)
+	})
+	if err != nil {
+		return fmt.Errorf("configure shared style defaults: %w", err)
+	}
+	return nil
 }
