@@ -218,8 +218,9 @@ func (m model) View() tea.View {
 			// ansi.Cut is grapheme and ansi sequence aware, we match against a ansi.Stripped string, but we might still have graphemes.
 			// all that to say that rng is byte positions, but we need to pass it down to ansi.Cut as char positions.
 			// so we need to adjust it here:
-			start, stop := bytePosToVisibleCharPos(match.Str, rng)
-			ranges = append(ranges, lipgloss.NewRange(start, stop+1, m.matchStyle))
+			// rng includes its last byte, so go one past it to cover the full width of the last character.
+			start, stop := bytePosToVisibleCharPos(match.Str, [2]int{rng[0], rng[1] + 1})
+			ranges = append(ranges, lipgloss.NewRange(start, stop, m.matchStyle))
 		}
 
 		s.WriteString(lineTextStyle.Render(lipgloss.StyleRanges(styledOption, ranges...)))
