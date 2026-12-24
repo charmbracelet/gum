@@ -53,9 +53,10 @@ func (s *search) Execute(m *model) {
 	query := regexp.MustCompile(fmt.Sprintf("(%s)", s.query.String()))
 	m.content = query.ReplaceAllString(m.content, m.matchStyle.Render("$1"))
 
-	// Recompile the regex to match the an replace the highlights.
+	// Recompile the regex to match and replace the highlights. The query is
+	// grouped so that alternations don't split the surrounding style sequences.
 	leftPad, _ := lipglossPadding(m.matchStyle)
-	matchingString := regexp.QuoteMeta(m.matchStyle.Render()[:leftPad]) + s.query.String() + regexp.QuoteMeta(m.matchStyle.Render()[leftPad:])
+	matchingString := regexp.QuoteMeta(m.matchStyle.Render()[:leftPad]) + "(?:" + s.query.String() + ")" + regexp.QuoteMeta(m.matchStyle.Render()[leftPad:])
 	s.query, err = regexp.Compile(matchingString)
 	if err != nil {
 		s.query = nil
