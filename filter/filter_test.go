@@ -2,9 +2,14 @@ package filter
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/sahilm/fuzzy"
 )
 
 func TestMatchedRanges(t *testing.T) {
@@ -55,5 +60,35 @@ func TestByteToChar(t *testing.T) {
 	start, stop := bytePosToVisibleCharPos(str, rng)
 	if got := ansi.Strip(ansi.Cut(stStr, start, stop)); got != expect {
 		t.Errorf("expected %+q, got %+q", expect, got)
+	}
+}
+
+func TestHighlightWideCharacters(t *testing.T) {
+	const choice = "a 世界 🍓 b"
+	matchStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("212"))
+
+	for _, query := range []string{"a", "世", "界", "🍓", "b"} {
+		for name, matches := range map[string][]fuzzy.Match{
+			"fuzzy": fuzzy.Find(query, []string{choice}),
+			"exact": exactMatches(query, []string{choice}),
+		} {
+			t.Run(name+"/"+query, func(t *testing.T) {
+				vp := viewport.New(viewport.WithWidth(40), viewport.WithHeight(1))
+				m := model{
+					textinput:  textinput.New(),
+					viewport:   &vp,
+					choices:    map[string]string{choice: choice},
+					matches:    matches,
+					matchStyle: matchStyle,
+					height:     1,
+					padding:    []int{0, 0, 0, 0},
+				}
+
+				want := strings.Replace(choice, query, matchStyle.Render(query), 1)
+				if got := m.View().Content; !strings.Contains(got, want) {
+					t.Errorf("expected %q in %q", want, got)
+				}
+			})
+		}
 	}
 }
