@@ -2,10 +2,42 @@ package filter
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 )
+
+func TestInitialFuzzySort(t *testing.T) {
+	for name, tt := range map[string]struct {
+		options Options
+		want    []string
+	}{
+		"--no-fuzzy-sort": {
+			options: Options{Value: "ab", Fuzzy: true, FuzzySort: false, Sort: true},
+			want:    []string{"alphabet", "about"},
+		},
+		"--no-sort": {
+			options: Options{Value: "ab", Fuzzy: true, FuzzySort: true, Sort: false},
+			want:    []string{"alphabet", "about"},
+		},
+		"default": {
+			options: Options{Value: "ab", Fuzzy: true, FuzzySort: true, Sort: true},
+			want:    []string{"about", "alphabet"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			matches := tt.options.initialMatches([]string{"alphabet", "orange", "about"})
+			got := make([]string, len(matches))
+			for i, match := range matches {
+				got[i] = match.Str
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("expected %v, got %v", tt.want, got)
+			}
+		})
+	}
+}
 
 func TestMatchedRanges(t *testing.T) {
 	for name, tt := range map[string]struct {
