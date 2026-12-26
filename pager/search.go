@@ -153,7 +153,7 @@ func softWrapEm(str string, maxWidth int, softWrap bool) string {
 	var text strings.Builder
 	for _, line := range strings.Split(str, "\n") {
 		idx := 0
-		if w := ansi.StringWidth(line); softWrap && w > maxWidth {
+		if w := ansi.StringWidth(line); softWrap && maxWidth > 0 && w > maxWidth {
 			for w > idx {
 				truncatedLine := ansi.Cut(line, idx, maxWidth+idx)
 				idx += maxWidth
