@@ -19,11 +19,7 @@ func (o Options) Run() error {
 		return errors.New("at least one between --file and --directory must be set")
 	}
 
-	if o.Path == "" {
-		o.Path = "."
-	}
-
-	path, err := filepath.Abs(o.Path)
+	path, err := o.startingDirectory()
 	if err != nil {
 		return fmt.Errorf("file not found: %w", err)
 	}
@@ -76,4 +72,20 @@ func (o Options) Run() error {
 
 	fmt.Println(m.selectedPath)
 	return nil
+}
+
+func (o Options) startingDirectory() (string, error) {
+	const currentDirectory = "."
+	if o.Path == "" {
+		o.Path = currentDirectory
+	}
+
+	path, err := filepath.Abs(o.Path)
+	if err != nil || !o.Directory {
+		return path, err
+	}
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		return filepath.Dir(path), nil
+	}
+	return path, nil
 }
