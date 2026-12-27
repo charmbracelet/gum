@@ -24,6 +24,7 @@ func (o Options) Run() error {
 	}
 
 	i := textinput.New()
+	i.CharLimit = o.CharLimit
 	if o.Value != "" {
 		i.SetValue(o.Value)
 	} else if in, _ := stdin.Read(stdin.StripANSI(o.StripANSI)); in != "" {
@@ -40,7 +41,6 @@ func (o Options) Run() error {
 	styles.Blurred.Placeholder = o.PlaceholderStyle.ToLipgloss()
 	i.SetStyles(styles)
 	cursor.TextInput(&i, o.CursorMode, o.CursorStyle)
-	i.CharLimit = o.CharLimit
 
 	if o.Password {
 		i.EchoMode = textinput.EchoPassword
