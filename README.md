@@ -231,6 +231,17 @@ cat flavors.txt | gum filter --limit 2
 cat flavors.txt | gum filter --no-limit
 ```
 
+By default, marked options stay selected across searches. Add `--filter-selected`
+to print only the marked values that match your final query, in match order.
+To search a log, start with every line marked and type a query.
+
+```bash
+gum filter --no-limit --selected='*' --filter-selected --no-fuzzy-sort < app.log
+```
+
+Clearing the query shows all your marks again. If none of the marked values
+match, Gum prints nothing. With no marks, Enter still picks the current row.
+
 ## Choose
 
 Choose an option from a list of choices.

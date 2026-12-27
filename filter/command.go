@@ -157,22 +157,45 @@ func (o Options) Run() error {
 		return errors.New("nothing selected")
 	}
 
-	// allSelections contains values only if limit is greater
-	// than 1 or if flag --no-limit is passed, hence there is
-	// no need to further checks
-	if len(m.selected) > 0 {
-		o.checkSelected(m)
-	} else if len(m.matches) > m.cursor && m.cursor >= 0 {
-		tty.Println(m.matches[m.cursor].Str)
+	if out, ok := o.output(m); ok {
+		tty.Println(out)
 	}
-
 	return nil
 }
 
-func (o Options) checkSelected(m model) {
-	out := make([]string, 0, len(m.selected))
-	for k := range m.selected {
-		out = append(out, k)
+// output distinguishes no result from a selected empty line.
+func (o Options) output(m model) (string, bool) {
+	if len(m.selected) == 0 {
+		if m.cursor < 0 || m.cursor >= len(m.matches) {
+			return "", false
+		}
+		return m.matches[m.cursor].Str, true
 	}
-	tty.Println(strings.Join(out, o.OutputDelimiter))
+
+	if !o.FilterSelected {
+		out := make([]string, 0, len(m.selected))
+		for value := range m.selected {
+			out = append(out, value)
+		}
+		return strings.Join(out, o.OutputDelimiter), true
+	}
+
+	// Walk the final matches, not just the viewport. A mark belongs to a
+	// value, so repeated lines share a mark and should be emitted once.
+	out := make([]string, 0, min(len(m.matches), len(m.selected)))
+	emitted := make(map[string]struct{})
+	for _, match := range m.matches {
+		if _, selected := m.selected[match.Str]; !selected {
+			continue
+		}
+		if _, seen := emitted[match.Str]; seen {
+			continue
+		}
+		out = append(out, match.Str)
+		emitted[match.Str] = struct{}{}
+		if len(out) == len(m.selected) {
+			break
+		}
+	}
+	return strings.Join(out, o.OutputDelimiter), len(out) > 0
 }
