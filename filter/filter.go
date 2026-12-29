@@ -286,18 +286,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.textinput, icmd = m.textinput.Update(msg)
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		if m.height == 0 || m.height > msg.Height {
-			m.viewport.SetHeight(msg.Height - lipgloss.Height(m.textinput.View()))
+		height := msg.Height
+		if m.height > 0 && m.height < height {
+			height = m.height
 		}
+		height -= lipgloss.Height(m.textinput.View())
 		// Include the header in the height calculation.
 		if m.header != "" {
-			m.viewport.SetHeight(m.viewport.Height() - lipgloss.Height(m.headerStyle.Render(m.header)))
+			height -= lipgloss.Height(m.headerStyle.Render(m.header))
 		}
 		// Include the help in the total height calculation.
 		if m.showHelp {
-			m.viewport.SetHeight(m.viewport.Height() - lipgloss.Height(m.helpView()))
+			height -= lipgloss.Height(m.helpView())
 		}
-		m.viewport.SetHeight(m.viewport.Height() - m.padding[0] - m.padding[2])
+		height -= m.padding[0] + m.padding[2]
+		m.viewport.SetHeight(max(0, height))
 		m.viewport.SetWidth(msg.Width - m.padding[1] - m.padding[3])
 		m.textinput.SetWidth(msg.Width - m.padding[1] - m.padding[3])
 		if m.reverse {
