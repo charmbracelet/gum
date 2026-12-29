@@ -55,7 +55,15 @@ func (o Options) Run() error {
 	}
 	m = tm.(model)
 
-	if o.ShowOutput {
+	return confirmResult(m, o.ShowOutput, ctx.Err())
+}
+
+func confirmResult(m model, showOutput bool, ctxErr error) error {
+	if !m.submitted && ctxErr != context.DeadlineExceeded {
+		return exit.ErrExit(1) //nolint:wrapcheck
+	}
+
+	if showOutput {
 		confirmationText := m.negative
 		if m.confirmation {
 			confirmationText = m.affirmative
