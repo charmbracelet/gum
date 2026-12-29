@@ -78,6 +78,7 @@ type model struct {
 	affirmative string
 	negative    string
 	quitting    bool
+	submitted   bool
 	showHelp    bool
 	help        help.Model
 	keys        keymap
@@ -108,10 +109,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, m.keys.Quit):
 			m.confirmation = false
 			m.quitting = true
+			m.submitted = true
 			return m, tea.Quit
 		case key.Matches(msg, m.keys.Negative):
 			m.confirmation = false
 			m.quitting = true
+			m.submitted = true
 			return m, tea.Quit
 		case key.Matches(msg, m.keys.Toggle):
 			if m.negative == "" {
@@ -120,9 +123,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.confirmation = !m.confirmation
 		case key.Matches(msg, m.keys.Submit):
 			m.quitting = true
+			m.submitted = true
 			return m, tea.Quit
 		case key.Matches(msg, m.keys.Affirmative):
 			m.quitting = true
+			m.submitted = true
 			m.confirmation = true
 			return m, tea.Quit
 		}
