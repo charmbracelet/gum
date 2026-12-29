@@ -4,6 +4,10 @@ import (
 	"reflect"
 	"testing"
 
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -55,5 +59,47 @@ func TestByteToChar(t *testing.T) {
 	start, stop := bytePosToVisibleCharPos(str, rng)
 	if got := ansi.Strip(ansi.Cut(stStr, start, stop)); got != expect {
 		t.Errorf("expected %+q, got %+q", expect, got)
+	}
+}
+
+func TestWindowSizeMsgFixedHeightDoesNotShrinkOnResize(t *testing.T) {
+	vp := viewport.New(viewport.WithWidth(80), viewport.WithHeight(12))
+	ti := textinput.New()
+	m := model{
+		height:    12,
+		header:    "Pick an item",
+		showHelp:  true,
+		help:      help.New(),
+		keymap:    defaultKeymap(),
+		textinput: ti,
+		viewport:  &vp,
+		padding:   []int{1, 0, 1, 0},
+	}
+
+	tm, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	firstHeight := tm.(model).viewport.Height()
+	if firstHeight <= 0 {
+		t.Fatalf("expected positive viewport height after first WindowSizeMsg, got %d", firstHeight)
+	}
+
+	for i := 0; i < 5; i++ {
+		tm, _ = tm.(model).Update(tea.WindowSizeMsg{Width: 80 + i, Height: 40})
+		got := tm.(model).viewport.Height()
+		if got != firstHeight {
+			t.Fatalf("resize %d: viewport height changed from %d to %d", i+1, firstHeight, got)
+		}
+	}
+
+	// Shrinking the terminal below m.height clamps to the smaller terminal height,
+	// and growing back restores firstHeight.
+	tm, _ = tm.(model).Update(tea.WindowSizeMsg{Width: 80, Height: 8})
+	smallHeight := tm.(model).viewport.Height()
+	if smallHeight >= firstHeight {
+		t.Fatalf("expected smaller viewport height when terminal shrinks, got %d (first %d)", smallHeight, firstHeight)
+	}
+
+	tm, _ = tm.(model).Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	if got := tm.(model).viewport.Height(); got != firstHeight {
+		t.Fatalf("expected viewport height to restore to %d after terminal grows back, got %d", firstHeight, got)
 	}
 }
