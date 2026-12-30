@@ -128,6 +128,9 @@ type item struct {
 	text     string
 	selected bool
 	order    int
+	// index is the item's 1-based position in the options as given,
+	// unaffected by --ordered sorting.
+	index int
 }
 
 func (m model) Init() tea.Cmd { return tea.RequestBackgroundColor }
