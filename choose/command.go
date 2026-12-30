@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -74,17 +75,44 @@ func (o Options) Run() error {
 
 	isSelectAll := len(o.Selected) == 1 && o.Selected[0] == "*"
 
+	// SelectedIndexes are 1-based positions in the options list, as given
+	// (before any --ordered sort). Validate them and convert to a set.
+	selectedIndexSet := map[int]bool{}
+	for _, idx := range o.SelectedIndexes {
+		if idx < 1 || idx > len(o.Options) {
+			return fmt.Errorf("selected index %d out of range: expected between 1 and %d", idx, len(o.Options))
+		}
+		selectedIndexSet[idx] = true
+	}
+	// optionPos[i] is the 0-based position of o.Options[i] as given. When
+	// --ordered sorts o.Options below, the permutation is recorded so that
+	// preselection and --return-indexes keep referring to the user's list.
+	optionPos := make([]int, len(o.Options))
+	for i := range o.Options {
+		optionPos[i] = i
+	}
+	if o.Ordered {
+		sorted := make([]int, len(o.Options))
+		copy(sorted, optionPos)
+		slices.SortFunc(sorted, func(a, b int) int {
+			return strings.Compare(o.Options[a], o.Options[b])
+		})
+		for pos, orig := range sorted {
+			optionPos[orig] = pos
+		}
+	}
+
 	// Keep track of the selected items.
 	currentSelected := 0
 	// Check if selected items should be used.
-	hasSelectedItems := len(o.Selected) > 0
+	hasSelectedItems := len(o.Selected) > 0 || len(selectedIndexSet) > 0
 	startingIndex := 0
 	currentOrder := 0
 	items := make([]item, len(o.Options))
 	for i, option := range o.Options {
 		var order int
 		// Check if the option should be selected.
-		isSelected := hasSelectedItems && currentSelected < o.Limit && (isSelectAll || slices.Contains(o.Selected, option))
+		isSelected := hasSelectedItems && currentSelected < o.Limit && (isSelectAll || slices.Contains(o.Selected, option) || selectedIndexSet[optionPos[i]+1])
 		// If the option is selected then increment the current selected count.
 		if isSelected {
 			if o.Limit == 1 {
@@ -98,7 +126,7 @@ func (o Options) Run() error {
 				currentOrder++
 			}
 		}
-		items[i] = item{text: option, selected: isSelected, order: order}
+		items[i] = item{text: option, selected: isSelected, order: order, index: optionPos[i] + 1}
 	}
 
 	// Use the pagination model to display the current and total number of
@@ -169,7 +197,12 @@ func (o Options) Run() error {
 
 	var out []string
 	for _, item := range m.items {
-		if item.selected {
+		if !item.selected {
+			continue
+		}
+		if o.ReturnIndexes {
+			out = append(out, strconv.Itoa(item.index))
+		} else {
 			out = append(out, options[item.text])
 		}
 	}

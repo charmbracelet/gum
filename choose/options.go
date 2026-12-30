@@ -21,6 +21,8 @@ type Options struct {
 	SelectedPrefix   string        `help:"Prefix to show on selected items (hidden if limit is 1)" default:"✓ " env:"GUM_CHOOSE_SELECTED_PREFIX"`
 	UnselectedPrefix string        `help:"Prefix to show on unselected items (hidden if limit is 1)" default:"• " env:"GUM_CHOOSE_UNSELECTED_PREFIX"`
 	Selected         []string      `help:"Options that should start as selected (selects all if given *)" default:"" env:"GUM_CHOOSE_SELECTED"`
+	SelectedIndexes  []int         `help:"Indexes (1-based, comma-separated) of the options that should start as selected" env:"GUM_CHOOSE_SELECTED_INDEXES" group:"Selection"`
+	ReturnIndexes    bool          `help:"Print the 1-based indexes of the selected options instead of their values" env:"GUM_CHOOSE_RETURN_INDEXES" group:"Selection"`
 	SelectIfOne      bool          `help:"Select the given option if there is only one" group:"Selection"`
 	InputDelimiter   string        `help:"Option delimiter when reading from STDIN" default:"\n" env:"GUM_CHOOSE_INPUT_DELIMITER"`
 	OutputDelimiter  string        `help:"Option delimiter when writing to STDOUT" default:"\n" env:"GUM_CHOOSE_OUTPUT_DELIMITER"`
