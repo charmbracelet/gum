@@ -4,6 +4,7 @@ package format
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	tpl "text/template"
 
 	"charm.land/glamour/v2"
@@ -18,7 +19,18 @@ func code(input, language string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("unable to create renderer: %w", err)
 	}
-	output, err := renderer.Render(fmt.Sprintf("```%s\n%s\n```", language, input))
+	// A literal fence in the source must not end the surrounding code block.
+	fenceLen, run := 3, 0
+	for _, c := range input {
+		if c == '`' {
+			run++
+			fenceLen = max(fenceLen, run+1)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", fenceLen)
+	output, err := renderer.Render(fmt.Sprintf("%s%s\n%s\n%s", fence, language, input, fence))
 	if err != nil {
 		return "", fmt.Errorf("unable to render: %w", err)
 	}
