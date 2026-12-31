@@ -17,6 +17,7 @@ import (
 	"charm.land/gum/v2/internal/timeout"
 	"charm.land/gum/v2/internal/tty"
 	"charm.land/gum/v2/style"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/sahilm/fuzzy"
 )
@@ -64,9 +65,11 @@ func (o Options) Run() error {
 		i.SetValue(o.Value)
 	}
 
+	multiline := strings.Contains(o.Indicator+o.SelectedPrefix+o.UnselectedPrefix, "\n")
 	choices := map[string]string{}
 	filteringChoices := []string{}
 	for _, opt := range o.Options {
+		multiline = multiline || strings.Contains(opt, "\n")
 		s := ansi.Strip(opt)
 		choices[s] = opt
 		filteringChoices = append(filteringChoices, s)
@@ -99,6 +102,7 @@ func (o Options) Run() error {
 	top, right, bottom, left := style.ParsePadding(o.Padding)
 	m := model{
 		choices:               choices,
+		multiline:             multiline,
 		filteringChoices:      filteringChoices,
 		indicator:             o.Indicator,
 		matches:               matches,
@@ -143,6 +147,18 @@ func (o Options) Run() error {
 			}
 		}
 	}
+
+	// Custom wrapping, padding and borders can turn one match into several rows.
+	for _, s := range []lipgloss.Style{
+		m.indicatorStyle, m.selectedPrefixStyle, m.unselectedPrefixStyle,
+		m.textStyle, m.cursorTextStyle, m.matchStyle,
+	} {
+		if s.GetWidth() > 0 || s.GetHeight() > 1 || s.GetVerticalFrameSize() > 0 {
+			m.multiline = true
+			break
+		}
+	}
+	m.keepCursorVisible()
 
 	tm, err := tea.NewProgram(m, options...).Run()
 	if err != nil {
