@@ -130,6 +130,8 @@ type model struct {
 	filteringChoices      []string
 	matches               []fuzzy.Match
 	cursor                int
+	first                 int // Lowest match index in the visible window, in either layout.
+	multiline             bool
 	header                string
 	selected              map[string]struct{}
 	limit                 int
@@ -166,6 +168,7 @@ func (m model) View() tea.View {
 
 	var s strings.Builder
 	var lineTextStyle lipgloss.Style
+	var cursorLine int
 
 	// For reverse layout, if the number of matches is less than the viewport
 	// height, we need to offset the matches so that the first match is at the
@@ -174,13 +177,18 @@ func (m model) View() tea.View {
 		s.WriteString(strings.Repeat("\n", m.viewport.Height()-len(m.matches)))
 	}
 
-	// Since there are matches, display them so that the user can see, in real
-	// time, what they are searching for.
-	last := len(m.matches) - 1
-	for i := range m.matches {
+	// Only style visible matches. If a match can span multiple lines, let
+	// the viewport clip the full list as the row count is unknown.
+	first, end := 0, len(m.matches)
+	if !m.multiline {
+		first = m.first
+		end = min(first+max(0, m.viewport.Height()), len(m.matches))
+	}
+	for row := range end - first {
+		i := first + row
 		// For reverse layout, the matches are displayed in reverse order.
 		if m.reverse {
-			i = last - i
+			i = end - 1 - row
 		}
 		match := m.matches[i]
 
@@ -189,6 +197,9 @@ func (m model) View() tea.View {
 		// The line's text style is set depending on whether or not the cursor
 		// points to this line.
 		if i == m.cursor {
+			if m.multiline {
+				cursorLine = strings.Count(s.String(), "\n")
+			}
 			s.WriteString(m.indicatorStyle.Render(m.indicator))
 			lineTextStyle = m.cursorTextStyle
 		} else {
@@ -231,6 +242,11 @@ func (m model) View() tea.View {
 	}
 
 	m.viewport.SetContent(s.String())
+	if m.multiline {
+		// Match indices no longer correspond to line numbers.
+		top := max(0, cursorLine-max(1, m.viewport.Height())+1)
+		m.viewport.SetYOffset(ordered.Clamp(m.viewport.YOffset(), top, cursorLine))
+	}
 
 	// View the input and the filtered choices
 	header := m.headerStyle.Render(m.header)
@@ -300,9 +316,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport.SetHeight(m.viewport.Height() - m.padding[0] - m.padding[2])
 		m.viewport.SetWidth(msg.Width - m.padding[1] - m.padding[3])
 		m.textinput.SetWidth(msg.Width - m.padding[1] - m.padding[3])
-		if m.reverse {
-			m.viewport.SetYOffset(ordered.Clamp(len(m.matches)-m.viewport.Height(), 0, len(m.matches)))
-		}
 	case tea.KeyPressMsg:
 		km := m.keymap
 		switch {
@@ -326,10 +339,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.CursorUp()
 		case key.Matches(msg, km.Home):
 			m.cursor = 0
-			m.viewport.GotoTop()
 		case key.Matches(msg, km.End):
-			m.cursor = len(m.choices) - 1
-			m.viewport.GotoBottom()
+			m.cursor = len(m.matches) - 1
 		case key.Matches(msg, km.ToggleAndNext):
 			if m.limit == 1 {
 				break // no op
@@ -357,15 +368,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m = m.deselectAll()
 			}
 		default:
-			// yOffsetFromBottom is the number of lines from the bottom of the
-			// list to the top of the viewport. This is used to keep the viewport
-			// at a constant position when the number of matches are reduced
-			// in the reverse layout.
-			var yOffsetFromBottom int
-			if m.reverse {
-				yOffsetFromBottom = max(0, len(m.matches)-m.viewport.YOffset())
-			}
-
 			// A character was entered, this likely means that the text input has
 			// changed. This suggests that the matches are outdated, so update them.
 			var choices []string
@@ -388,13 +390,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.textinput.Value() == "" {
 				m.matches = matchAll(m.filteringChoices)
 			}
-
-			// For reverse layout, we need to offset the viewport so that the
-			// it remains at a constant position relative to the cursor.
-			if m.reverse {
-				maxYOffset := max(0, len(m.matches)-m.viewport.Height())
-				m.viewport.SetYOffset(ordered.Clamp(len(m.matches)-yOffsetFromBottom, 0, maxYOffset))
-			}
 		}
 	}
 
@@ -407,54 +402,37 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	// It's possible that filtering items have caused fewer matches. So, ensure
 	// that the selected index is within the bounds of the number of matches.
-	m.cursor = ordered.Clamp(m.cursor, 0, len(m.matches)-1)
+	m.cursor = ordered.Clamp(m.cursor, 0, max(0, len(m.matches)-1))
+	m.keepCursorVisible()
 	return m, tea.Batch(cmd, icmd)
 }
 
+// keepCursorVisible scrolls only as far as needed. Reversing the display
+// changes row order, but not the range of match indices in the window.
+func (m *model) keepCursorVisible() {
+	height := max(1, m.viewport.Height())
+	m.first = ordered.Clamp(m.first, max(0, m.cursor-height+1), m.cursor)
+	m.first = min(m.first, max(0, len(m.matches)-height))
+}
+
 func (m *model) CursorUp() {
-	if len(m.matches) == 0 {
-		return
-	}
-	if m.reverse { //nolint:nestif
-		m.cursor = (m.cursor + 1) % len(m.matches)
-		if len(m.matches)-m.cursor <= m.viewport.YOffset() {
-			m.viewport.ScrollUp(1)
-		}
-		if len(m.matches)-m.cursor > m.viewport.Height()+m.viewport.YOffset() {
-			m.viewport.SetYOffset(len(m.matches) - m.viewport.Height())
-		}
-	} else {
-		m.cursor = (m.cursor - 1 + len(m.matches)) % len(m.matches)
-		if m.cursor < m.viewport.YOffset() {
-			m.viewport.ScrollUp(1)
-		}
-		if m.cursor >= m.viewport.YOffset()+m.viewport.Height() {
-			m.viewport.SetYOffset(len(m.matches) - m.viewport.Height())
-		}
-	}
+	m.moveCursor(-1)
 }
 
 func (m *model) CursorDown() {
-	if len(m.matches) == 0 {
+	m.moveCursor(1)
+}
+
+func (m *model) moveCursor(delta int) {
+	n := len(m.matches)
+	if n == 0 {
 		return
 	}
-	if m.reverse { //nolint:nestif
-		m.cursor = (m.cursor - 1 + len(m.matches)) % len(m.matches)
-		if len(m.matches)-m.cursor > m.viewport.Height()+m.viewport.YOffset() {
-			m.viewport.ScrollDown(1)
-		}
-		if len(m.matches)-m.cursor <= m.viewport.YOffset() {
-			m.viewport.GotoTop()
-		}
-	} else {
-		m.cursor = (m.cursor + 1) % len(m.matches)
-		if m.cursor >= m.viewport.YOffset()+m.viewport.Height() {
-			m.viewport.ScrollDown(1)
-		}
-		if m.cursor < m.viewport.YOffset() {
-			m.viewport.GotoTop()
-		}
+	if m.reverse {
+		delta = -delta
 	}
+	m.cursor = (m.cursor + delta + n) % n
+	m.keepCursorVisible()
 }
 
 func (m *model) ToggleSelection() {
