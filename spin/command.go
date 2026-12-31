@@ -21,6 +21,9 @@ func (o Options) Run() error {
 	s := spinner.New()
 	s.Style = o.SpinnerStyle.ToLipgloss()
 	s.Spinner = spinnerMap[o.Spinner]
+	ctx, cancel := timeout.Context(o.Timeout)
+	defer cancel()
+
 	top, right, bottom, left := style.ParsePadding(o.Padding)
 	m := model{
 		spinner:    s,
@@ -32,10 +35,8 @@ func (o Options) Run() error {
 		showError:  o.ShowError,
 		isTTY:      isErrTTY,
 		padding:    []int{top, right, bottom, left},
+		ctx:        ctx,
 	}
-
-	ctx, cancel := timeout.Context(o.Timeout)
-	defer cancel()
 
 	tm, err := tea.NewProgram(
 		m,
