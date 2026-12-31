@@ -46,6 +46,7 @@ type model struct {
 	showStderr bool
 	showError  bool
 	err        error
+	ctx        context.Context
 }
 
 var (
@@ -65,14 +66,14 @@ type finishCommandMsg struct {
 	status int
 }
 
-func commandStart(command []string) tea.Cmd {
+func commandStart(command []string, ctx context.Context) tea.Cmd {
 	return func() tea.Msg {
 		var args []string
 		if len(command) > 1 {
 			args = command[1:]
 		}
 
-		executing = exec.CommandContext(context.Background(), command[0], args...) //nolint:gosec
+		executing = exec.CommandContext(ctx, command[0], args...) //nolint:gosec
 		executing.Stdin = os.Stdin
 
 		isTerminal := term.IsTerminal(os.Stdout.Fd())
@@ -142,7 +143,7 @@ func commandAbort() tea.Msg {
 func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		m.spinner.Tick,
-		commandStart(m.command),
+		commandStart(m.command, m.ctx),
 	)
 }
 
