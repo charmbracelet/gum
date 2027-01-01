@@ -39,6 +39,11 @@ func ParsePadding(s string) (int, int, int, int) {
 		return ints[0], ints[1], ints[0], ints[1]
 	}
 
+	// Three values specify the top, both horizontal sides, and the bottom.
+	if len(tokens) == 3 {
+		return ints[0], ints[1], ints[2], ints[1]
+	}
+
 	if len(tokens) == maxTokens {
 		return ints[0], ints[1], ints[2], ints[3]
 	}
