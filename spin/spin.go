@@ -21,7 +21,9 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
 	"syscall"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -48,13 +50,36 @@ type model struct {
 	err        error
 }
 
+// outputWaitDelay limits the wait for the remaining output once the command has
+// exited, as a process that it left running in the background keeps the PTYs
+// open.
+const outputWaitDelay = 50 * time.Millisecond
+
 var (
-	bothbuf bytes.Buffer
-	outbuf  bytes.Buffer
-	errbuf  bytes.Buffer
+	bothbuf syncBuffer
+	outbuf  syncBuffer
+	errbuf  syncBuffer
 
 	executing *exec.Cmd
 )
+
+// syncBuffer is a [bytes.Buffer] that is safe for concurrent use.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p) //nolint:wrapcheck
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 type errorMsg error
 
@@ -105,13 +130,32 @@ func commandStart(command []string) tea.Cmd {
 				executing.Stderr = errUnixPty.Slave()
 			}
 
-			go io.Copy(io.MultiWriter(&bothbuf, &outbuf), stdoutPty) //nolint:errcheck
-			go io.Copy(io.MultiWriter(&bothbuf, &errbuf), stderrPty) //nolint:errcheck
+			var copies sync.WaitGroup
+			copies.Go(func() { _, _ = io.Copy(io.MultiWriter(&bothbuf, &outbuf), stdoutPty) })
+			copies.Go(func() { _, _ = io.Copy(io.MultiWriter(&bothbuf, &errbuf), stderrPty) })
 
 			if err = stdoutPty.Start(executing); err != nil {
 				return errorMsg(err)
 			}
 			_ = xpty.WaitProcess(context.Background(), executing)
+
+			// Close our slaves so that the copies end after reading everything
+			// the command printed. Closing the masters here instead would
+			// discard the output that was not read yet.
+			for _, pty := range []xpty.Pty{stdoutPty, stderrPty} {
+				if unixPty, isUnixPty := pty.(*xpty.UnixPty); isUnixPty {
+					_ = unixPty.Slave().Close()
+				}
+			}
+			copied := make(chan struct{})
+			go func() {
+				copies.Wait()
+				close(copied)
+			}()
+			select {
+			case <-copied:
+			case <-time.After(outputWaitDelay):
+			}
 		} else {
 			executing.Stdout = os.Stdout
 			executing.Stderr = os.Stderr
