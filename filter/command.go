@@ -59,7 +59,6 @@ func (o Options) Run() error {
 		tea.WithContext(ctx),
 	}
 
-	var matches []fuzzy.Match
 	if o.Value != "" {
 		i.SetValue(o.Value)
 	}
@@ -71,14 +70,7 @@ func (o Options) Run() error {
 		choices[s] = opt
 		filteringChoices = append(filteringChoices, s)
 	}
-	switch {
-	case o.Value != "" && o.Fuzzy:
-		matches = fuzzy.Find(o.Value, filteringChoices)
-	case o.Value != "" && !o.Fuzzy:
-		matches = exactMatches(o.Value, filteringChoices)
-	default:
-		matches = matchAll(filteringChoices)
-	}
+	matches := o.initialMatches(filteringChoices)
 
 	if o.NoLimit {
 		o.Limit = len(o.Options)
@@ -120,7 +112,7 @@ func (o Options) Run() error {
 		limit:                 o.Limit,
 		reverse:               o.Reverse,
 		fuzzy:                 o.Fuzzy,
-		sort:                  o.Sort && o.FuzzySort,
+		sort:                  o.fuzzySortEnabled(),
 		strict:                o.Strict,
 		showHelp:              o.ShowHelp,
 		keymap:                km,
@@ -167,6 +159,23 @@ func (o Options) Run() error {
 	}
 
 	return nil
+}
+
+func (o Options) fuzzySortEnabled() bool {
+	return o.Sort && o.FuzzySort
+}
+
+func (o Options) initialMatches(choices []string) []fuzzy.Match {
+	switch {
+	case o.Value == "":
+		return matchAll(choices)
+	case !o.Fuzzy:
+		return exactMatches(o.Value, choices)
+	case o.fuzzySortEnabled():
+		return fuzzy.Find(o.Value, choices)
+	default:
+		return fuzzy.FindNoSort(o.Value, choices)
+	}
 }
 
 func (o Options) checkSelected(m model) {
