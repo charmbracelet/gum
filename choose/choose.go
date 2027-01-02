@@ -126,6 +126,7 @@ type model struct {
 
 type item struct {
 	text     string
+	value    string
 	selected bool
 	order    int
 }
