@@ -64,10 +64,12 @@ func defaultKeymap() keymap {
 		PrevMatch: key.NewBinding(
 			key.WithKeys("p", "N"),
 			key.WithHelp("N", "previous match"),
+			key.WithDisabled(),
 		),
 		NextMatch: key.NewBinding(
 			key.WithKeys("n"),
 			key.WithHelp("n", "next match"),
+			key.WithDisabled(),
 		),
 		Abort: key.NewBinding(
 			key.WithKeys("ctrl+c"),
@@ -108,17 +110,25 @@ func (m model) Init() tea.Cmd { return nil }
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.updateSearchKeymap()
 		m.processText(msg)
 	case tea.KeyPressMsg:
-		return m.keyHandler(msg)
+		m, cmd := m.keyHandler(msg)
+		m.updateSearchKeymap()
+		return m, cmd
 	}
 
-	m.keymap.PrevMatch.SetEnabled(m.search.query != nil)
-	m.keymap.NextMatch.SetEnabled(m.search.query != nil)
+	m.updateSearchKeymap()
 
 	var cmd tea.Cmd
 	m.search.input, cmd = m.search.input.Update(msg)
 	return m, cmd
+}
+
+func (m *model) updateSearchKeymap() {
+	hasQuery := m.search.query != nil
+	m.keymap.PrevMatch.SetEnabled(hasQuery)
+	m.keymap.NextMatch.SetEnabled(hasQuery)
 }
 
 func (m *model) helpView() string {
@@ -182,6 +192,7 @@ func (m model) keyHandler(msg tea.KeyPressMsg) (model, tea.Cmd) {
 			if m.search.input.Value() != "" {
 				m.content = m.origContent
 				m.search.Execute(&m)
+				m.updateSearchKeymap()
 
 				// Trigger a view update to highlight the found matches.
 				m.search.NextMatch(&m)
