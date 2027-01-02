@@ -69,6 +69,9 @@ func template(input string) (string, error) {
 func templateFuncs() tpl.FuncMap {
 	return tpl.FuncMap{
 		"Color": func(values ...any) string {
+			if len(values) == 0 {
+				return ""
+			}
 			s := lipgloss.NewStyle()
 			switch len(values) {
 			case 2:
@@ -81,6 +84,9 @@ func templateFuncs() tpl.FuncMap {
 			return s.Render(values[len(values)-1].(string))
 		},
 		"Foreground": func(values ...any) string {
+			if len(values) == 0 {
+				return ""
+			}
 			s := lipgloss.NewStyle()
 			if len(values) == 2 {
 				s = s.Foreground(lipgloss.Color(values[0].(string)))
@@ -88,6 +94,9 @@ func templateFuncs() tpl.FuncMap {
 			return s.Render(values[len(values)-1].(string))
 		},
 		"Background": func(values ...any) string {
+			if len(values) == 0 {
+				return ""
+			}
 			s := lipgloss.NewStyle()
 			if len(values) == 2 {
 				s = s.Background(lipgloss.Color(values[0].(string)))
@@ -107,6 +116,9 @@ func templateFuncs() tpl.FuncMap {
 
 func styleFunc(f func(lipgloss.Style) lipgloss.Style) func(...any) string {
 	return func(values ...any) string {
+		if len(values) == 0 {
+			return ""
+		}
 		return f(lipgloss.NewStyle()).Render(values[0].(string))
 	}
 }
