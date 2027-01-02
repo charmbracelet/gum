@@ -44,7 +44,11 @@ func Read(opts ...Option) (string, error) {
 		opt(&options)
 	}
 
-	reader := bufio.NewReader(os.Stdin)
+	return read(os.Stdin, options)
+}
+
+func read(input io.Reader, options options) (string, error) {
+	reader := bufio.NewReader(input)
 	var b strings.Builder
 
 	if options.singleLine {
@@ -60,8 +64,11 @@ func Read(opts ...Option) (string, error) {
 
 	for !options.singleLine {
 		r, _, err := reader.ReadRune()
-		if err != nil && err == io.EOF {
+		if err == io.EOF {
 			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("failed to read stdin: %w", err)
 		}
 		_, err = b.WriteRune(r)
 		if err != nil {
