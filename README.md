@@ -249,6 +249,16 @@ cat songs.txt | gum choose --limit 5
 cat foods.txt | gum choose --no-limit --header "Grocery Shopping"
 ```
 
+Use `--selected` to preselect options. It separates items with commas by default.
+Escape a comma within an item with `\,`, or use `--selected-delimiter` to choose
+another character.
+
+```bash
+gum choose --limit 2 --selected 'Alice\, Bob,Charlie' 'Alice, Bob' Charlie Deborah
+gum choose --limit 2 --selected-delimiter '|' --selected 'Alice, Bob|Charlie' \
+  'Alice, Bob' Charlie Deborah
+```
+
 <img src="https://vhs.charm.sh/vhs-3zV1LvofA6Cbn5vBu1NHHl.gif" width="600" alt="Shell running gum choose with numbers and gum flavors" />
 
 ## Confirm
